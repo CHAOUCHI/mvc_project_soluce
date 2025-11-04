@@ -25,7 +25,7 @@ CREATE TABLE `app-database`.`Produit` (`id` INT NOT NULL AUTO_INCREMENT , `name`
 ## 3. Accédez à l'application :
 
 Rendez vous dans votre navigateur à l'adresse :
-```
+``` 
 http://localhost:8080
 ```
 
