@@ -1,12 +1,11 @@
 <?php
-
 require_once(__DIR__."/../core/App.php");
 
-
-function console(mixed $data) : void{
-    ob_start(); # démarre la capture du flux de sortie
+function console(mixed $data){
+    ob_start();
     var_dump($data);
-    $debug_str = ob_get_clean(); # capture le flux de sortie et l'efface
-    file_put_contents("php://stdout", $debug_str);   
+    $debug_data = ob_get_clean();
+    file_put_contents("php://stdout",$debug_data);
 }
+
 App::start();

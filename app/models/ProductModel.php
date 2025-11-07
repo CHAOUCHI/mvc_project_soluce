@@ -1,122 +1,123 @@
 <?php
+class ProductModel
+{
 
-class ProductModel{
-    private PDO $bdd;
+    private PDO $pdo;
+    private PDOStatement $getProducts;
+    private PDOStatement $getProduct;
     private PDOStatement $addProduct;
     private PDOStatement $delProduct;
-    private PDOStatement $getProduct;
-    private PDOStatement $getProducts;
     private PDOStatement $editProduct;
 
     function __construct()
     {
-        $this->bdd = new PDO("mysql:host=bdd;dbname=app-database","root","root");
+        $this->pdo = new PDO("mysql:host=bdd;dbname=app-database", "root", "root");
+        $this->getProducts = $this->pdo->prepare("SELECT * FROM Produit LIMIT :limit");
 
-        $this->addProduct = $this->bdd->prepare("INSERT INTO `Produit`
-         (name,price,image) VALUES(:name,:price,:image);");
-        $this->delProduct = $this->bdd->prepare("DELETE FROM `Produit`
-         WHERE `Produit`.`id` = :id;");
-        $this->getProduct = $this->bdd->prepare("SELECT * FROM 
-        `Produit` WHERE `Produit`.`id` = :id;");
-        $this->editProduct = $this->bdd->prepare("UPDATE `Produit` 
-        SET `name` = :name, `price` = :price, `image` = :image WHERE `Produit`.`id` = :id");
-        $this->getProducts = $this->bdd->prepare("SELECT * FROM 
-        `Produit` LIMIT :limit");
+        // SELECT WHERE id
+        $this->getProduct = $this->pdo->prepare("SELECT * FROM Produit WHERE id = :id");
+        $this->addProduct = $this->pdo->prepare("INSERT INTO Produit (name,price,image) VALUES (:name,:price,:image)");
+        $this->delProduct = $this->pdo->prepare("DELETE FROM Produit WHERE id = :id");
+        $this->editProduct = $this->pdo->prepare("UPDATE Produit SET name = :name, price = :price, image = :image WHERE id = :id");
+    }
 
-    }
-    public function add(string $name, float $price,string $image) : void
+    public function getAll(int $limit = 50): array
     {
-        $this->addProduct->bindValue("name",$name);
-        $this->addProduct->bindValue("price",$price);
-        $this->addProduct->bindValue("image",$image);
-        $this->addProduct->execute();
-    }
-    public function del(int $id) : void
-    {
-        $this->delProduct->bindValue("id",$id,PDO::PARAM_INT);
-        $this->delProduct->execute();
-    }
-    public function get($id): ProductEntity | NULL
-    {
-        $this->getProduct->bindValue("id",$id,PDO::PARAM_INT);
-        $this->getProduct->execute();
-        $rawProduct = $this->getProduct->fetch();
-
-        // Si le produit n'existe pas, je renvoi NULL
-        if(!$rawProduct){
-            return NULL;
-        }
-        return new ProductEntity(
-            $rawProduct["name"],
-            $rawProduct["price"],
-            $rawProduct["image"],
-            $rawProduct["id"]
-        );
-    }
-    public function getAll(int $limit = 50) : array
-    {
-        $this->getProducts->bindValue("limit",$limit,PDO::PARAM_INT);
+        $this->getProducts->bindValue("limit", $limit, PDO::PARAM_INT);
         $this->getProducts->execute();
-        $rawProducts = $this->getProducts->fetchAll();
-        
-        $productsEntity = [];
-        foreach($rawProducts as $rawProduct){
-            $productsEntity[] = new ProductEntity(
+        $rawProducts = $this->getProducts->fetchAll(PDO::FETCH_ASSOC);
+
+        $products = [];
+
+        foreach ($rawProducts as $rawProduct) {
+            $products[] = new ProductEntity(
                 $rawProduct["name"],
                 $rawProduct["price"],
                 $rawProduct["image"],
                 $rawProduct["id"]
             );
         }
-        
-        return $productsEntity;
+        return $products;
     }
 
-    // A part l'id les paramètres de la méthode edit sont optionnel.
-    // Nous ne voulons pas forcer le développeur à modifier tout les champs
-    public function edit(int $id,string $name = NULL,
-    float $price = NULL, string $image = NULL) : ProductEntity | NULL
+    // Exerices :
+    public function get(int $id): ProductEntity | NULL
     {
-        $originalProductEntity = $this->get($id);
+        // bindValue id ====> $id
+        $this->getProduct->bindValue("id", $id);
+        // execute
+        $this->getProduct->execute();
 
-        // Si le produit n'existe pas, je renvoi NULL
-        if(!$originalProductEntity){
+        // fetc resultat
+        $rawProduct = $this->getProduct->fetch(PDO::FETCH_ASSOC);
+        if(!$rawProduct){
+            return NULL;
+        }
+        // formater une Entité
+        $productEntity = new ProductEntity(
+            $rawProduct["name"],
+            $rawProduct["price"],
+            $rawProduct["image"],
+            $rawProduct["id"]
+        );
+
+        // return
+        return $productEntity;
+    }
+
+    public function add(string $name, float $price, string $image): void
+    {
+        $this->addProduct->bindValue("name", $name);
+        $this->addProduct->bindValue("price", $price,PDO::PARAM_INT);
+        $this->addProduct->bindValue("image", $image);
+
+        $this->addProduct->execute();
+    }
+
+    public function del(int $id): void {
+
+        $this->delProduct->bindValue("id", $id);
+        $this->delProduct->execute();
+    }
+
+    public function edit(
+        int $id,
+        string $name = NULL,
+        float $price = NULL,
+        string $image = NULL
+    ): ProductEntity | NULL {
+        // Si il existe
+        $originalProduct = $this->get($id);
+        if($originalProduct == NULL){
             return NULL;
         }
 
-        // On uilise un opérateur ternaire ? : ;
-        // Il permet en une ligne de renvoyer le nom original du 
-        // produit si le paramètre est NULL.
-        // En effet si le paramètre est NULL celà veux dire que 
-        // l'utilisateur ne souhaite pas le modifier.
-        // Le même resultat est possible avec des if else
-        $this->editProduct->bindValue("name",
-         $name ? $name : $originalProductEntity->getName() );
-        $this->editProduct->bindValue("price",
-        $price ? $price : $originalProductEntity->getPrice());
-        $this->editProduct->bindValue("image",
-        $image ? $image : $originalProductEntity->getImage());
-        
-        // Je précise PDO::PARAM_INT car id est un INT
-        $this->editProduct->bindValue("id",$id,PDO::PARAM_INT);
-        
+        // je le modifie UPDATE
+        $this->editProduct->bindValue("id",$id);
+        $this->editProduct->bindValue("name",$name ?? $originalProduct->getName());
+        $this->editProduct->bindValue("price",$price ?? $originalProduct->getPrice());
+        $this->editProduct->bindValue("image",$image ?? $originalProduct->getImage());
+
         $this->editProduct->execute();
 
-        // Une fois modifié, je renvoi le produit en utilisant ma
-        // propre méthode public ProductModel::get().
+        // Je fournis la nouvelle valeur
         return $this->get($id);
     }
 }
-
-class ProductEntity{
-    private const NAME_MIN_LENGTH = 3;
-    private const PRICE_MIN = 0;
-    private const DEFAULT_IMG_URL = "/public/default.png";
+class ProductEntity
+{
+    // Champs SQL
     private $name;
     private $price;
     private $image;
     private $id;
-    function __construct(string $name,float $price,string $image,int $id=NULL)
+
+    // Logique métier
+    private const NAME_MIN_LENGTH = 3;
+    private const PRICE_MIN = 0;
+    private const DEFAULT_IMG_URL = "/public/images/default.png";
+
+    function __construct(string $name, float $price, string $image, int $id = NULL)
     {
         $this->setName($name);
         $this->setPrice($price);
@@ -124,36 +125,46 @@ class ProductEntity{
         $this->id = $id;
     }
 
-    public function setName(string $name){
-        if(strlen($name) < $this::NAME_MIN_LENGTH){
+
+    // Setters
+    public function setName(string $name)
+    {
+        if (strlen($name) < $this::NAME_MIN_LENGTH) {
             throw new Error("Name is too short minimum 
-            length is ".$this::NAME_MIN_LENGTH);
+            length is " . $this::NAME_MIN_LENGTH);
         }
         $this->name = $name;
     }
-    public function setPrice(float $price){
-        if($price < 0){
-            throw new Error("Price is too short minimum price is ".$this::PRICE_MIN);
+    public function setPrice(float $price)
+    {
+        if ($price < 0) {
+            throw new Error("Price is too short minimum price is " . $this::PRICE_MIN);
         }
         $this->price = $price;
     }
-    public function setImage(string $image){
-        if(strlen($image) <= 0){
+    public function setImage(string $image)
+    {
+        if (strlen($image) <= 0) {
             $this->image = $this::DEFAULT_IMG_URL;
         }
         $this->image = $image;
     }
 
-    public function getName() : string{
+    // Getters
+    public function getName(): string
+    {
         return $this->name;
     }
-    public function getPrice() : float{
+    public function getPrice(): float
+    {
         return $this->price;
     }
-    public function getImage() : string{
+    public function getImage(): string
+    {
         return $this->image;
     }
-    public function getId() : int{
+    public function getId(): int
+    {
         return $this->id;
     }
 }
